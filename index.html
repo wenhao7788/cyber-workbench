@@ -329,6 +329,14 @@ const GIST_ID_KEY = 'cyber_workbench_gist_id';
 let data = loadLocal();
 let currentModule = 'todos';
 let editingTodoId = null;
+let isPulling = false;
+let pushTimer = null;
+
+/* 防抖推送：数据变更后 3 秒自动同步 */
+function debouncedPush() {
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => { pushToGist(); }, 3000);
+}
 
 function loadLocal() {
   try {
@@ -341,6 +349,8 @@ function loadLocal() {
 function saveLocal() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    // 如果不是正在拉取，则触发防抖推送
+    if (!isPulling) debouncedPush();
   } catch(e) { console.error('saveLocal error', e); }
 }
 
@@ -392,9 +402,16 @@ async function pushToGist() {
 
 async function pullFromGist() {
   const token = localStorage.getItem(TOKEN_KEY);
-  const gistId = localStorage.getItem(GIST_ID_KEY);
-  if (!token || !gistId) return false;
+  if (!token) return false;
+  isPulling = true;
   try {
+    // 如果没有 gistId，先尝试自动发现
+    let gistId = localStorage.getItem(GIST_ID_KEY);
+    if (!gistId) {
+      gistId = await discoverGist(token);
+      if (gistId) localStorage.setItem(GIST_ID_KEY, gistId);
+    }
+    if (!gistId) return false;
     const res = await gistReq(`/gists/${gistId}`, 'GET', null);
     const file = res.files['cyber-workbench-data.json'];
     if (file && file.content) {
@@ -410,8 +427,26 @@ async function pullFromGist() {
     }
   } catch(e) {
     console.error('pullFromGist error', e);
+    if (e.message.includes('404')) {
+      localStorage.removeItem(GIST_ID_KEY);
+    }
+  } finally {
+    isPulling = false;
   }
   return false;
+}
+
+/* 自动发现用户的 Cyber Workbench Gist */
+async function discoverGist(token) {
+  try {
+    const res = await gistReq('/gists?per_page=100', 'GET', null);
+    if (!res || !Array.isArray(res)) return null;
+    const found = res.find(g => g.description === 'Cyber Workbench Data (auto-synced, private)');
+    return found ? found.id : null;
+  } catch(e) {
+    console.error('discoverGist error', e);
+    return null;
+  }
 }
 
 function setSyncStatus(status) {
