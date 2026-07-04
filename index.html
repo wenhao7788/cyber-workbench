@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<meta name="theme-color" content="#0a0a0f">
+<title>Cyber Workbench</title>
+<link rel="manifest" href="manifest.json">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --neon:#00f0ff;--neon2:#00c8ff;
+  --bg:#0a0a0f;--bg2:#0f0f1a;--bg3:#141422;
+  --card:#111119;--card-hover:#16162a;
+  --text:#e0e0f0;--text-dim:#6a6a8a;--text-bright:#ffffff;
+  --danger:#ff3366;--success:#00ff88;
+  --border:rgba(0,240,255,.12);
+  --glow:0 0 8px rgba(0,240,255,.4),0 0 24px rgba(0,240,255,.15);
+  --glow-strong:0 0 12px rgba(0,240,255,.6),0 0 40px rgba(0,240,255,.25);
+  --sidebar-w:220px;--header-h:56px;
+}
+html,body{height:100%;overflow:hidden}
+body{
+  background:var(--bg);color:var(--text);font-family:'Segoe UI','Microsoft YaHei',system-ui,sans-serif;
+  font-size:14px;line-height:1.5;
+}
+a{color:var(--neon);text-decoration:none}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(0,240,255,.2);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:rgba(0,240,255,.4)}
+
+/* SCANLINE OVERLAY */
+body::after{
+  content:'';position:fixed;top:0;left:0;width:100%;height:100%;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,240,255,.012) 2px,rgba(0,240,255,.012) 4px);
+  pointer-events:none;z-index:9999;
+}
+
+#app{display:flex;height:100vh;width:100vw;overflow:hidden}
+
+/* ===== SIDEBAR ===== */
+.sidebar{
+  width:var(--sidebar-w);min-width:var(--sidebar-w);
+  background:var(--bg2);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;z-index:10;transition:transform .3s ease;
+}
+.sidebar-header{
+  height:var(--header-h);display:flex;align-items:center;padding:0 16px;
+  border-bottom:1px solid var(--border);
+  font-size:15px;font-weight:700;color:var(--neon);
+  text-shadow:var(--glow);letter-spacing:2px;white-space:nowrap;
+}
+.logo-icon{margin-right:10px;font-size:18px;animation:glitch 3s infinite}
+@keyframes glitch{
+  0%,90%,100%{transform:translate(0)}
+  92%{transform:translate(-2px,1px)}
+  94%{transform:translate(2px,-1px)}
+  96%{transform:translate(-1px,-1px)}
+}
+.sidebar-nav{flex:1;overflow-y:auto;padding:12px 0}
+.nav-item{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 20px;cursor:pointer;color:var(--text-dim);
+  transition:all .2s;border-left:3px solid transparent;font-size:13px;
+}
+.nav-item:hover{background:var(--card-hover);color:var(--text)}
+.nav-item.active{
+  color:var(--neon);border-left-color:var(--neon);
+  background:rgba(0,240,255,.05);text-shadow:var(--glow);
+}
+.nav-item .nav-icon{font-size:16px;width:22px;text-align:center}
+.sidebar-footer{padding:14px 16px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:10px}
+.sync-status{font-size:11px;color:var(--text-dim);display:flex;align-items:center;gap:8px}
+.sync-dot{width:7px;height:7px;border-radius:50%;background:var(--text-dim);flex-shrink:0}
+.sync-dot.ok{background:var(--success);box-shadow:0 0 6px var(--success)}
+.sync-dot.error{background:var(--danger);box-shadow:0 0 6px var(--danger)}
+.sync-dot.syncing{background:var(--neon);box-shadow:0 0 6px var(--neon);animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* ===== MAIN ===== */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.header{
+  height:var(--header-h);display:flex;align-items:center;
+  padding:0 24px;border-bottom:1px solid var(--border);
+  background:var(--bg2);gap:16px;flex-shrink:0;
+}
+.header-title{font-size:15px;font-weight:600;color:var(--text-bright)}
+.header-actions{margin-left:auto;display:flex;gap:8px;align-items:center}
+.mobile-menu{display:none;background:none;border:none;color:var(--neon);font-size:22px;cursor:pointer;padding:4px}
+
+/* ===== CONTENT ===== */
+.content{flex:1;overflow-y:auto;padding:24px}
+@media(max-width:768px){.content{padding:16px}}
+
+/* ===== CARDS ===== */
+.card{
+  background:var(--card);border:1px solid var(--border);border-radius:8px;
+  padding:16px;margin-bottom:16px;transition:border-color .2s;
+}
+.card:hover{border-color:rgba(0,240,255,.3)}
+
+/* ===== INPUT GROUP ===== */
+.input-row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.input-row input,.input-row select{flex:1;min-width:100px}
+
+input,textarea,select{
+  background:var(--bg3);border:1px solid var(--border);border-radius:6px;
+  color:var(--text);padding:8px 12px;font-size:13px;font-family:inherit;
+  outline:none;transition:border-color .2s;width:100%;
+}
+input:focus,textarea:focus,select:focus{border-color:var(--neon);box-shadow:var(--glow)}
+input::placeholder,textarea::placeholder{color:var(--text-dim)}
+select option{background:var(--bg2);color:var(--text)}
+
+/* ===== BUTTONS ===== */
+.btn{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:7px 14px;border:1px solid var(--border);border-radius:6px;
+  background:transparent;color:var(--text);cursor:pointer;
+  font-size:12px;transition:all .2s;font-family:inherit;white-space:nowrap;
+}
+.btn:hover{border-color:var(--neon);color:var(--neon);box-shadow:var(--glow)}
+.btn-primary{background:rgba(0,240,255,.1);border-color:var(--neon);color:var(--neon)}
+.btn-primary:hover{background:rgba(0,240,255,.2);box-shadow:var(--glow-strong)}
+.btn-danger{border-color:var(--danger);color:var(--danger)}
+.btn-danger:hover{background:rgba(255,51,102,.1);box-shadow:0 0 8px rgba(255,51,102,.4)}
+.btn-sm{padding:5px 10px;font-size:11px}
+.btn-icon{width:28px;height:28px;padding:0;justify-content:center;flex-shrink:0}
+
+/* ===== CHECKBOX ===== */
+.cb{display:inline-flex;align-items:center;cursor:pointer;flex-shrink:0}
+.cb input{display:none}
+.cb .check{
+  width:18px;height:18px;border:2px solid var(--border);border-radius:4px;
+  display:flex;align-items:center;justify-content:center;
+  transition:all .2s;flex-shrink:0;
+}
+.cb input:checked+.check{background:var(--neon);border-color:var(--neon);box-shadow:0 0 8px rgba(0,240,255,.5)}
+.cb .check::after{content:'';width:5px;height:9px;border:solid var(--bg);border-width:0 2px 2px 0;transform:rotate(45deg) scale(0);transition:transform .15s}
+.cb input:checked+.check::after{transform:rotate(45deg) scale(1)}
+
+/* ===== TODO ===== */
+.todo-group{margin-bottom:20px}
+.todo-group-title{
+  font-size:11px;text-transform:uppercase;letter-spacing:1.5px;
+  color:var(--neon);margin-bottom:8px;padding-bottom:6px;
+  border-bottom:1px solid var(--border);
+}
+.todo-item{
+  display:flex;align-items:center;gap:10px;
+  padding:9px 12px;border-radius:6px;transition:all .2s;
+}
+.todo-item:hover{background:var(--card-hover)}
+.todo-item.completed .todo-text{text-decoration:line-through;color:var(--text-dim);transition:all .3s}
+.todo-text{flex:1;word-break:break-word;min-width:0}
+.todo-meta{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.todo-date{font-size:11px;padding:2px 8px;border-radius:4px;background:rgba(0,240,255,.08);color:var(--neon);white-space:nowrap}
+.todo-date.overdue{background:rgba(255,51,102,.1);color:var(--danger)}
+.todo-actions{display:flex;gap:4px;opacity:0;transition:opacity .2s}
+.todo-item:hover .todo-actions{opacity:1}
+
+/* ===== SKILLS ===== */
+.skill-search{margin-bottom:16px}
+.skill-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.skill-card{
+  background:var(--card);border:1px solid var(--border);border-radius:8px;
+  padding:14px;transition:all .2s;display:flex;flex-direction:column;gap:8px;
+}
+.skill-card:hover{border-color:rgba(0,240,255,.3);box-shadow:var(--glow)}
+.skill-name{font-size:14px;font-weight:600;color:var(--text-bright)}
+.skill-date{font-size:11px;color:var(--text-dim)}
+.skill-actions{display:flex;gap:6px;margin-top:auto}
+.skill-upload-zone{
+  border:2px dashed var(--border);border-radius:8px;
+  padding:28px;text-align:center;cursor:pointer;
+  transition:all .2s;color:var(--text-dim);margin-bottom:16px;
+}
+.skill-upload-zone:hover,.skill-upload-zone.dragover{
+  border-color:var(--neon);color:var(--neon);background:rgba(0,240,255,.03);
+}
+
+/* ===== SETTINGS ===== */
+.settings-group{margin-bottom:20px}
+.settings-label{font-size:11px;color:var(--text-dim);margin-bottom:6px;text-transform:uppercase;letter-spacing:1px}
+.settings-hint{font-size:11px;color:var(--text-dim);margin-top:8px;line-height:1.7}
+.settings-hint code{background:var(--bg3);padding:1px 6px;border-radius:3px;color:var(--neon);font-size:11px}
+
+/* ===== MODAL ===== */
+.modal-overlay{
+  position:fixed;top:0;left:0;width:100%;height:100%;
+  background:rgba(0,0,0,.7);backdrop-filter:blur(4px);
+  display:flex;align-items:center;justify-content:center;z-index:100;
+  opacity:0;pointer-events:none;transition:opacity .25s;
+}
+.modal-overlay.show{opacity:1;pointer-events:all}
+.modal{
+  background:var(--bg2);border:1px solid var(--neon);border-radius:12px;
+  padding:24px;max-width:480px;width:92%;max-height:82vh;overflow-y:auto;
+  box-shadow:var(--glow-strong);
+}
+.modal-title{font-size:16px;font-weight:700;color:var(--neon);margin-bottom:16px;text-shadow:var(--glow)}
+.modal-field{margin-bottom:14px}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:20px}
+
+/* ===== EMPTY ===== */
+.empty{text-align:center;padding:48px 20px;color:var(--text-dim)}
+.empty-icon{font-size:48px;margin-bottom:12px;opacity:.35}
+
+/* ===== TOAST ===== */
+.toast{
+  position:fixed;bottom:24px;right:24px;z-index:200;
+  background:var(--bg3);border:1px solid var(--neon);border-radius:8px;
+  padding:11px 18px;color:var(--text);font-size:13px;
+  box-shadow:var(--glow-strong);transform:translateY(80px);opacity:0;
+  transition:all .3s;max-width:320px;
+}
+.toast.show{transform:translateY(0);opacity:1}
+.toast.error{border-color:var(--danger);box-shadow:0 0 12px rgba(255,51,102,.3)}
+
+/* ===== RESPONSIVE ===== */
+@media(max-width:768px){
+  .sidebar{position:fixed;left:0;top:0;height:100vh;transform:translateX(-100%);z-index:50;width:var(--sidebar-w)}
+  .sidebar.open{transform:translateX(0)}
+  .mobile-menu{display:block}
+}
+@media(max-width:480px){
+  .header{padding:0 12px;gap:10px}
+  .content{padding:12px}
+  .skill-grid{grid-template-columns:1fr}
+}
+
+/* ===== ANIMATION ===== */
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.fade-in{animation:fadeIn .25s ease}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header"><span class="logo-icon">◈</span>CYBER BENCH</div>
+    <nav class="sidebar-nav" id="sidebarNav"></nav>
+    <div class="sidebar-footer">
+      <div class="sync-status">
+        <span class="sync-dot" id="syncDot"></span>
+        <span id="syncLabel">未配置</span>
+      </div>
+      <button class="btn btn-sm" onclick="openSettings()" style="width:100%;justify-content:center">⚙ 设置</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="header">
+      <button class="mobile-menu" onclick="toggleSidebar()">☰</button>
+      <span class="header-title" id="headerTitle">待办</span>
+      <div class="header-actions" id="headerActions"></div>
+    </header>
+    <div class="content" id="content"></div>
+  </div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <div class="modal-title">⚙ 设置</div>
+    <div class="settings-group">
+      <div class="settings-label">GitHub Token</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input type="password" id="tokenInput" placeholder="ghp_..." style="flex:1">
+        <button class="btn btn-sm btn-primary" onclick="saveToken()">保存</button>
+      </div>
+      <div class="settings-hint">
+        1. GitHub → 右上角头像 → Settings → Developer settings → Personal access tokens → Tokens (classic)<br>
+        2. 点击 "Generate new token (classic)"<br>
+        3. 勾选 <code>gist</code> 权限，生成后复制 Token<br>
+        4. 粘贴到上方输入框保存
+      </div>
+    </div>
+    <div class="settings-group">
+      <div class="settings-label">数据管理</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-sm" onclick="manualSync()">🔄 立即同步</button>
+        <button class="btn btn-sm" onclick="exportData()">📤 导出数据</button>
+        <button class="btn btn-sm" onclick="document.getElementById('importFile').click()">📥 导入数据</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeSettings()">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- TODO EDIT MODAL -->
+<div class="modal-overlay" id="todoEditModal">
+  <div class="modal">
+    <div class="modal-title">编辑待办</div>
+    <div class="modal-field">
+      <div class="settings-label">内容</div>
+      <input type="text" id="editTodoText" placeholder="任务内容">
+    </div>
+    <div class="modal-field">
+      <div class="settings-label">到期时间（可选）</div>
+      <input type="datetime-local" id="editTodoDue">
+    </div>
+    <div class="modal-field">
+      <div class="settings-label">类型</div>
+      <select id="editTodoType">
+        <option value="daily">每日待办</option>
+        <option value="normal">普通待办</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeTodoEdit()">取消</button>
+      <button class="btn btn-primary" onclick="saveTodoEdit()">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== DATA LAYER ===== */
+const STORAGE_KEY = 'cyber_workbench_data';
+const TOKEN_KEY = 'cyber_workbench_token';
+const GIST_ID_KEY = 'cyber_workbench_gist_id';
+
+let data = loadLocal();
+let currentModule = 'todos';
+let editingTodoId = null;
+
+function loadLocal() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch(e) { console.error('loadLocal error', e); }
+  return { todos: [], skills: [] };
+}
+
+function saveLocal() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch(e) { console.error('saveLocal error', e); }
+}
+
+/* ===== GITHUB GIST SYNC ===== */
+async function gistReq(path, method, body) {
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (!token) return null;
+  const res = await fetch(`https://api.github.com${path}`, {
+    method,
+    headers: {
+      'Authorization': `token ${token}`,
+      'Content-Type': 'application/json',
+      'Accept': 'application/vnd.github.v3+json',
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) {
+    const err = await res.text().catch(() => '');
+    throw new Error(`GitHub API ${res.status}: ${err.slice(0, 120)}`);
+  }
+  return res.json();
+}
+
+async function pushToGist() {
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (!token) { setSyncStatus('no-token'); return; }
+  setSyncStatus('syncing');
+  try {
+    const gistId = localStorage.getItem(GIST_ID_KEY);
+    const body = {
+      files: { 'cyber-workbench-data.json': { content: JSON.stringify(data, null, 2) } },
+      public: false,
+      description: 'Cyber Workbench Data (auto-synced, private)',
+    };
+    if (gistId) {
+      await gistReq(`/gists/${gistId}`, 'PATCH', body);
+    } else {
+      const res = await gistReq('/gists', 'POST', body);
+      localStorage.setItem(GIST_ID_KEY, res.id);
+    }
+    setSyncStatus('ok');
+    showToast('已同步到云端 ✓');
+  } catch(e) {
+    console.error('pushToGist error', e);
+    setSyncStatus('error');
+    showToast('同步失败: ' + e.message, true);
+  }
+}
+
+async function pullFromGist() {
+  const token = localStorage.getItem(TOKEN_KEY);
+  const gistId = localStorage.getItem(GIST_ID_KEY);
+  if (!token || !gistId) return false;
+  try {
+    const res = await gistReq(`/gists/${gistId}`, 'GET', null);
+    const file = res.files['cyber-workbench-data.json'];
+    if (file && file.content) {
+      const remote = JSON.parse(file.content);
+      data = {
+        ...data,
+        ...remote,
+        todos: remote.todos && remote.todos.length ? remote.todos : (data.todos || []),
+        skills: remote.skills && remote.skills.length ? remote.skills : (data.skills || []),
+      };
+      saveLocal();
+      return true;
+    }
+  } catch(e) {
+    console.error('pullFromGist error', e);
+  }
+  return false;
+}
+
+function setSyncStatus(status) {
+  const dot = document.getElementById('syncDot');
+  const label = document.getElementById('syncLabel');
+  dot.className = 'sync-dot';
+  const map = {
+    'ok':       ['ok',       '已同步'],
+    'syncing':  ['syncing',  '同步中...'],
+    'error':    ['error',    '同步失败'],
+    'no-token': ['',         '未配置Token'],
+  };
+  const [cls, txt] = map[status] || ['', '未知'];
+  if (cls) dot.classList.add(cls);
+  label.textContent = txt;
+}
+
+/* ===== MODULE SYSTEM ===== */
+const modules = {};
+
+function registerModule(id, def) {
+  modules[id] = def;
+}
+
+function switchModule(id) {
+  currentModule = id;
+  document.querySelectorAll('.nav-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.module === id);
+  });
+  document.getElementById('headerTitle').textContent = modules[id].name;
+  const actionsDiv = document.getElementById('headerActions');
+  actionsDiv.innerHTML = '';
+  if (modules[id].headerActions) {
+    modules[id].headerActions().forEach(el => actionsDiv.appendChild(el));
+  }
+  const content = document.getElementById('content');
+  content.innerHTML = '';
+  content.appendChild(modules[id].render());
+  if (window.innerWidth <= 768) {
+    document.getElementById('sidebar').classList.remove('open');
+  }
+  if (id === 'todos') checkDueReminders();
+}
+
+function buildSidebar() {
+  const nav = document.getElementById('sidebarNav');
+  nav.innerHTML = '';
+  Object.entries(modules).forEach(([id, mod]) => {
+    const item = document.createElement('div');
+    item.className = 'nav-item' + (id === currentModule ? ' active' : '');
+    item.dataset.module = id;
+    item.innerHTML = `<span class="nav-icon">${escHtml(mod.icon)}</span>${escHtml(mod.name)}`;
+    item.onclick = () => switchModule(id);
+    nav.appendChild(item);
+  });
+}
+
+/* ===== TODO MODULE ===== */
+function initTodoModule() {
+  registerModule('todos', {
+    name: '待办',
+    icon: '☑',
+    headerActions: () => {
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-primary btn-sm';
+      btn.textContent = '+ 新增';
+      btn.onclick = showTodoInput;
+      return [btn];
+    },
+    render: () => {
+      const wrapper = document.createElement('div');
+
+      // -- add-todo input area (hidden by default) --
+      const inputCard = document.createElement('div');
+      inputCard.className = 'card';
+      inputCard.id = 'todoInputArea';
+      inputCard.style.display = 'none';
+      inputCard.innerHTML = `
+        <div class="input-row">
+          <input type="text" id="todoInput" placeholder="输入待办内容...">
+          <input type="datetime-local" id="todoDue" title="到期时间">
+          <select id="todoType" style="width:auto;min-width:100px">
+            <option value="daily">每日</option>
+            <option value="normal">普通</option>
+          </select>
+          <button class="btn btn-primary btn-sm" id="todoAddBtn">添加</button>
+          <button class="btn btn-sm" id="todoCancelBtn">取消</button>
+        </div>`;
+      wrapper.appendChild(inputCard);
+      // bind events after appending (so elements exist in DOM)
+      setTimeout(() => {
+        const ti = document.getElementById('todoInput');
+        if (ti) ti.onkeydown = (e) => { if (e.key === 'Enter') addTodo(); };
+        const ab = document.getElementById('todoAddBtn');
+        if (ab) ab.onclick = addTodo;
+        const cb = document.getElementById('todoCancelBtn');
+        if (cb) cb.onclick = hideTodoInput;
+      }, 0);
+
+      checkDueReminders();
+
+      const now = new Date();
+      const todayStr = now.toISOString().slice(0, 10);
+
+      const overdue = [];
+      const today = [];
+      const upcoming = [];
+      const normal = [];
+      const completed = [];
+
+      (data.todos || []).forEach(t => {
+        if (t.completed) { completed.push(t); return; }
+        const due = t.dueDate ? new Date(t.dueDate) : null;
+        const isOverdue = due && due < now;
+        const isToday = isTodoForToday(t, todayStr);
+
+        if (isOverdue && !isToday) overdue.push(t);
+        else if (isToday) today.push(t);
+        else if (due && due >= now) upcoming.push(t);
+        else if (!t.isDaily) normal.push(t);
+      });
+
+      const groups = [];
+      if (overdue.length) groups.push({ title: '⚠ 已过期', items: overdue });
+      if (today.length)   groups.push({ title: '📅 今日待办', items: today });
+      if (upcoming.length) groups.push({ title: '🔔 即将到期', items: upcoming });
+      if (normal.length)   groups.push({ title: '📋 普通待办', items: normal });
+      if (completed.length) groups.push({ title: '✅ 已完成', items: completed.slice(-20).reverse() });
+
+      if (!groups.length) {
+        const empty = document.createElement('div');
+        empty.className = 'empty';
+        empty.innerHTML = '<div class="empty-icon">☑</div><div class="empty-text">暂无待办<br>点击上方「+ 新增」添加</div>';
+        wrapper.appendChild(empty);
+      } else {
+        groups.forEach(g => {
+          const div = document.createElement('div');
+          div.className = 'todo-group';
+          const titleEl = document.createElement('div');
+          titleEl.className = 'todo-group-title';
+          titleEl.textContent = `${g.title} (${g.items.length})`;
+          div.appendChild(titleEl);
+          g.items.forEach(t => div.appendChild(renderTodoItem(t)));
+          wrapper.appendChild(div);
+        });
+      }
+      return wrapper;
+    }
+  });
+}
+
+function isTodoForToday(t, todayStr) {
+  if (t.isDaily) return true;
+  if (!t.dueDate) return false;
+  return t.dueDate.slice(0, 10) === todayStr;
+}
+
+function renderTodoItem(t) {
+  const div = document.createElement('div');
+  div.className = 'todo-item fade-in' + (t.completed ? ' completed' : '');
+  div.dataset.id = t.id;
+
+  const now = new Date();
+  const isOverdue = !t.completed && t.dueDate && new Date(t.dueDate) < now;
+  let dateStr = '';
+  if (t.dueDate) {
+    const d = new Date(t.dueDate);
+    dateStr = `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+  }
+
+  div.innerHTML = `
+    <label class="cb">
+      <input type="checkbox" ${t.completed?'checked':''} data-tid="${t.id}">
+      <span class="check"></span>
+    </label>
+    <span class="todo-text">${escHtml(t.text)}</span>
+    <span class="todo-meta">
+      ${dateStr ? `<span class="todo-date ${isOverdue?'overdue':''}">${dateStr}</span>` : ''}
+      ${t.isDaily ? '<span class="todo-date" style="opacity:.5">每日</span>' : ''}
+      <span class="todo-actions">
+        <button class="btn btn-sm btn-icon" title="编辑" data-edit="${t.id}" style="color:var(--text-dim)">✎</button>
+        <button class="btn btn-sm btn-icon btn-danger" title="删除" data-del="${t.id}">✕</button>
+      </span>
+    </span>`;
+
+  // use event delegation instead of inline handlers
+  div.querySelector('input[type=checkbox]').onchange = () => toggleTodo(t.id);
+  div.querySelector('[data-edit]').onclick = () => editTodo(t.id);
+  div.querySelector('[data-del]').onclick = () => deleteTodo(t.id);
+
+  return div;
+}
+
+function showTodoInput() {
+  let area = document.getElementById('todoInputArea');
+  if (!area) {
+    switchModule('todos');
+    area = document.getElementById('todoInputArea');
+  }
+  if (area) {
+    area.style.display = 'block';
+    const inp = document.getElementById('todoInput');
+    if (inp) setTimeout(() => inp.focus(), 50);
+  }
+}
+
+function hideTodoInput() {
+  const area = document.getElementById('todoInputArea');
+  if (area) area.style.display = 'none';
+  const inp = document.getElementById('todoInput');
+  if (inp) inp.value = '';
+  const due = document.getElementById('todoDue');
+  if (due) due.value = '';
+}
+
+function addTodo() {
+  const input = document.getElementById('todoInput');
+  if (!input) return;
+  const text = input.value.trim();
+  if (!text) { input.focus(); return; }
+  const dueVal = document.getElementById('todoDue')?.value || null;
+  const type = document.getElementById('todoType')?.value || 'normal';
+  if (!data.todos) data.todos = [];
+  data.todos.push({
+    id: genId(), text, completed: false,
+    dueDate: dueVal,
+    isDaily: type === 'daily',
+    createdAt: new Date().toISOString(),
+  });
+  saveLocal();
+  pushToGist();
+  hideTodoInput();
+  switchModule('todos');
+}
+
+function toggleTodo(id) {
+  const t = (data.todos || []).find(x => x.id === id);
+  if (!t) return;
+  t.completed = !t.completed;
+  if (t.completed) {
+    t.completedAt = new Date().toISOString();
+  } else {
+    delete t.completedAt;
+    delete t._notified;
+  }
+  saveLocal();
+  pushToGist();
+  switchModule('todos');
+}
+
+function editTodo(id) {
+  const t = (data.todos || []).find(x => x.id === id);
+  if (!t) return;
+  editingTodoId = id;
+  document.getElementById('editTodoText').value = t.text;
+  document.getElementById('editTodoDue').value = t.dueDate ? t.dueDate.slice(0, 16) : '';
+  document.getElementById('editTodoType').value = t.isDaily ? 'daily' : 'normal';
+  document.getElementById('todoEditModal').classList.add('show');
+}
+
+function closeTodoEdit() {
+  document.getElementById('todoEditModal').classList.remove('show');
+  editingTodoId = null;
+}
+
+function saveTodoEdit() {
+  if (!editingTodoId) return;
+  const t = (data.todos || []).find(x => x.id === editingTodoId);
+  if (!t) return;
+  t.text = document.getElementById('editTodoText').value.trim();
+  const due = document.getElementById('editTodoDue').value;
+  t.dueDate = due || null;
+  t.isDaily = document.getElementById('editTodoType').value === 'daily';
+  saveLocal();
+  pushToGist();
+  closeTodoEdit();
+  switchModule('todos');
+}
+
+function deleteTodo(id) {
+  if (!confirm('确定删除此待办？')) return;
+  data.todos = (data.todos || []).filter(x => x.id !== id);
+  saveLocal();
+  pushToGist();
+  switchModule('todos');
+}
+
+/* ===== DUE REMINDERS ===== */
+function getNotifiedIds() {
+  try { return JSON.parse(localStorage.getItem('cyber_wb_notified') || '[]'); }
+  catch { return []; }
+}
+function markNotified(id) {
+  const ids = getNotifiedIds();
+  if (!ids.includes(id)) {
+    ids.push(id);
+    localStorage.setItem('cyber_wb_notified', JSON.stringify(ids));
+  }
+}
+
+function checkDueReminders() {
+  if (!('Notification' in window)) return;
+  if (Notification.permission === 'granted') {
+    const now = new Date();
+    (data.todos || []).forEach(t => {
+      if (t.completed || !t.dueDate) return;
+      const due = new Date(t.dueDate);
+      const diff = due - now;
+      if (diff > 0 && diff <= 30 * 60 * 1000) {
+        const notified = getNotifiedIds();
+        if (!notified.includes(t.id)) {
+          new Notification('Cyber Bench 提醒', { body: `待办即将到期：${t.text}` });
+          markNotified(t.id);
+        }
+      }
+      // reset notified flag if well past due (allows re-notify next cycle)
+      if (diff < -60 * 60 * 1000) {
+        const notified = getNotifiedIds();
+        const idx = notified.indexOf(t.id);
+        if (idx !== -1) {
+          notified.splice(idx, 1);
+          localStorage.setItem('cyber_wb_notified', JSON.stringify(notified));
+        }
+      }
+    });
+  } else if (Notification.permission !== 'denied') {
+    Notification.requestPermission();
+  }
+}
+
+/* ===== SKILLS MODULE ===== */
+function initSkillsModule() {
+  registerModule('skills', {
+    name: 'SKILLs库',
+    icon: '✦',
+    headerActions: () => {
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-primary btn-sm';
+      btn.textContent = '+ 上传SKILL';
+      btn.onclick = () => document.getElementById('skillFileInput').click();
+      return [btn];
+    },
+    render: () => {
+      const wrapper = document.createElement('div');
+
+      // ensure file input exists
+      let fi = document.getElementById('skillFileInput');
+      if (!fi) {
+        fi = document.createElement('input');
+        fi.type = 'file'; fi.accept = '.md,.markdown,.txt';
+        fi.id = 'skillFileInput'; fi.style.display = 'none';
+        fi.onchange = handleSkillUpload;
+        document.body.appendChild(fi);
+      }
+
+      // upload zone
+      const zone = document.createElement('div');
+      zone.className = 'skill-upload-zone';
+      zone.textContent = '将 .md 文件拖放到此处，或点击上方「+ 上传SKILL」';
+      zone.onclick = () => fi.click();
+      zone.ondragover = (e) => { e.preventDefault(); zone.classList.add('dragover'); };
+      zone.ondragleave = () => zone.classList.remove('dragover');
+      zone.ondrop = (e) => {
+        e.preventDefault(); zone.classList.remove('dragover');
+        if (e.dataTransfer.files.length) uploadSkillFile(e.dataTransfer.files[0]);
+      };
+      wrapper.appendChild(zone);
+
+      // search
+      const searchDiv = document.createElement('div');
+      searchDiv.className = 'skill-search';
+      const searchInput = document.createElement('input');
+      searchInput.type = 'text';
+      searchInput.placeholder = '🔍 搜索SKILL...';
+      searchDiv.appendChild(searchInput);
+      wrapper.appendChild(searchDiv);
+
+      // grid
+      const grid = document.createElement('div');
+      grid.className = 'skill-grid';
+      grid.id = 'skillGrid';
+      wrapper.appendChild(grid);
+
+      renderSkillsGrid(grid, '');
+      searchInput.oninput = () => renderSkillsGrid(grid, searchInput.value);
+
+      return wrapper;
+    }
+  });
+}
+
+function renderSkillsGrid(grid, keyword) {
+  if (!grid) grid = document.getElementById('skillGrid');
+  if (!grid) return;
+  keyword = (keyword || '').toLowerCase();
+  let list = data.skills || [];
+  if (keyword) list = list.filter(s => s.name.toLowerCase().includes(keyword));
+  grid.innerHTML = '';
+  if (!list.length) {
+    grid.innerHTML = `<div class="empty" style="grid-column:1/-1"><div class="empty-icon">✦</div><div class="empty-text">暂无SKILL<br>上传 .md 文件以添加</div></div>`;
+    return;
+  }
+  list.forEach(s => {
+    const card = document.createElement('div');
+    card.className = 'skill-card';
+    const date = s.uploadedAt ? new Date(s.uploadedAt).toLocaleDateString('zh-CN') : '';
+    card.innerHTML = `
+      <div class="skill-name">${escHtml(s.name)}</div>
+      <div class="skill-date">上传于 ${date}</div>
+      <div class="skill-actions">
+        <button class="btn btn-sm btn-primary" data-dl="${s.id}">⬇ 下载</button>
+        <button class="btn btn-sm btn-danger" data-del="${s.id}">✕ 删除</button>
+      </div>`;
+    card.querySelector('[data-dl]').onclick = () => downloadSkill(s.id);
+    card.querySelector('[data-del]').onclick = () => deleteSkill(s.id);
+    grid.appendChild(card);
+  });
+}
+
+function handleSkillUpload(e) {
+  const file = e.target.files[0];
+  if (file) uploadSkillFile(file);
+  e.target.value = '';
+}
+
+function uploadSkillFile(file) {
+  if (!file.name.match(/\.(md|markdown|txt)$/i)) {
+    showToast('请上传 .md / .markdown / .txt 格式文件', true); return;
+  }
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    const name = file.name.replace(/\.(md|markdown|txt)$/i, '');
+    if (!data.skills) data.skills = [];
+    data.skills.push({
+      id: genId(), name, content: ev.target.result,
+      uploadedAt: new Date().toISOString(),
+    });
+    saveLocal();
+    pushToGist();
+    switchModule('skills');
+    showToast(`SKILL「${name}」已上传 ✓`);
+  };
+  reader.readAsText(file);
+}
+
+function downloadSkill(id) {
+  const s = (data.skills || []).find(x => x.id === id);
+  if (!s) return;
+  const blob = new Blob([s.content], { type: 'text/markdown;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${s.name}.md`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function deleteSkill(id) {
+  const s = (data.skills || []).find(x => x.id === id);
+  if (!s) return;
+  if (!confirm(`确定删除SKILL「${s.name}」？`)) return;
+  data.skills = data.skills.filter(x => x.id !== id);
+  saveLocal();
+  pushToGist();
+  switchModule('skills');
+}
+
+/* ===== SETTINGS ===== */
+function openSettings() {
+  const token = localStorage.getItem(TOKEN_KEY) || '';
+  document.getElementById('tokenInput').value = token ? '••••••••••••••••' : '';
+  document.getElementById('settingsModal').classList.add('show');
+}
+function closeSettings() {
+  document.getElementById('settingsModal').classList.remove('show');
+}
+function saveToken() {
+  const val = document.getElementById('tokenInput').value.trim();
+  if (!val || val === '••••••••••••••••') { showToast('请输入Token', true); return; }
+  localStorage.setItem(TOKEN_KEY, val);
+  showToast('Token已保存 ✓');
+  closeSettings();
+  pushToGist();
+}
+
+async function manualSync() {
+  showToast('正在同步...');
+  setSyncStatus('syncing');
+  await pullFromGist();
+  await pushToGist();
+  switchModule(currentModule);
+}
+
+function exportData() {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `cyber-workbench-backup-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast('数据已导出 ✓');
+}
+
+function importData(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    try {
+      const imported = JSON.parse(ev.target.result);
+      if (!imported.todos && !imported.skills) throw new Error('无效的数据文件');
+      if (confirm('导入将合并到现有数据，确认继续？')) {
+        data.todos = [...(data.todos || []), ...(imported.todos || [])];
+        data.skills = [...(data.skills || []), ...(imported.skills || [])];
+        saveLocal();
+        pushToGist();
+        switchModule(currentModule);
+        showToast('导入成功 ✓');
+      }
+    } catch(err) {
+      showToast('文件解析失败: ' + err.message, true);
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+/* ===== UTILS ===== */
+function genId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+}
+function escHtml(s) {
+  if (!s) return '';
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function showToast(msg, isError) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast' + (isError ? ' error' : '');
+  setTimeout(() => el.classList.add('show'), 10);
+  setTimeout(() => el.classList.remove('show'), 3200);
+}
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+}
+
+// close modals on overlay click
+document.querySelectorAll('.modal-overlay').forEach(el => {
+  el.addEventListener('click', e => { if (e.target === el) el.classList.remove('show'); });
+});
+
+/* ===== INIT ===== */
+async function init() {
+  initTodoModule();
+  initSkillsModule();
+  buildSidebar();
+  switchModule('todos');
+
+  // request notification permission
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+
+  // if token exists, pull then render
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (token) {
+    setSyncStatus('syncing');
+    const pulled = await pullFromGist();
+    if (pulled) switchModule(currentModule);
+    await pushToGist();
+  }
+
+  // periodic due check
+  setInterval(checkDueReminders, 60000);
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
