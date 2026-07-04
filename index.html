@@ -374,23 +374,68 @@ async function gistReq(path, method, body) {
   return res.json();
 }
 
+/* 自动发现用户的 Cyber Workbench Gist（遍历所有页） */
+async function discoverGist() {
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (!token) return null;
+  try {
+    // 最多查 10 页（1000 个 Gist）
+    for (let page = 1; page <= 10; page++) {
+      const res = await gistReq(`/gists?per_page=100&page=${page}`, 'GET', null);
+      if (!res || !Array.isArray(res) || res.length === 0) break;
+      const found = res.find(g => g.description === 'Cyber Workbench Data (auto-synced, private)');
+      if (found) return found.id;
+    }
+    return null;
+  } catch(e) {
+    console.error('discoverGist error', e);
+    return null;
+  }
+}
+
+/* 确保有可用的 Gist ID（发现或创建） */
+async function ensureGist() {
+  // 先检查本地是否有
+  let gistId = localStorage.getItem(GIST_ID_KEY);
+  if (gistId) {
+    // 验证这个 Gist 是否还存在
+    try {
+      await gistReq(`/gists/${gistId}`, 'GET', null);
+      return gistId; // 存在，直接用
+    } catch(e) {
+      // Gist 已删除，清除本地记录
+      localStorage.removeItem(GIST_ID_KEY);
+    }
+  }
+  //  discover
+  gistId = await discoverGist();
+  if (gistId) {
+    localStorage.setItem(GIST_ID_KEY, gistId);
+    return gistId;
+  }
+  // 创建新 Gist
+  const body = {
+    files: { 'cyber-workbench-data.json': { content: JSON.stringify(data, null, 2) } },
+    public: false,
+    description: 'Cyber Workbench Data (auto-synced, private)',
+  };
+  const res = await gistReq('/gists', 'POST', body);
+  localStorage.setItem(GIST_ID_KEY, res.id);
+  return res.id;
+}
+
 async function pushToGist() {
   const token = localStorage.getItem(TOKEN_KEY);
   if (!token) { setSyncStatus('no-token'); return; }
   setSyncStatus('syncing');
   try {
-    const gistId = localStorage.getItem(GIST_ID_KEY);
+    const gistId = await ensureGist();
     const body = {
       files: { 'cyber-workbench-data.json': { content: JSON.stringify(data, null, 2) } },
       public: false,
       description: 'Cyber Workbench Data (auto-synced, private)',
     };
-    if (gistId) {
-      await gistReq(`/gists/${gistId}`, 'PATCH', body);
-    } else {
-      const res = await gistReq('/gists', 'POST', body);
-      localStorage.setItem(GIST_ID_KEY, res.id);
-    }
+    await gistReq(`/gists/${gistId}`, 'PATCH', body);
     setSyncStatus('ok');
     showToast('已同步到云端 ✓');
   } catch(e) {
@@ -405,13 +450,7 @@ async function pullFromGist() {
   if (!token) return false;
   isPulling = true;
   try {
-    // 如果没有 gistId，先尝试自动发现
-    let gistId = localStorage.getItem(GIST_ID_KEY);
-    if (!gistId) {
-      gistId = await discoverGist(token);
-      if (gistId) localStorage.setItem(GIST_ID_KEY, gistId);
-    }
-    if (!gistId) return false;
+    const gistId = await ensureGist();
     const res = await gistReq(`/gists/${gistId}`, 'GET', null);
     const file = res.files['cyber-workbench-data.json'];
     if (file && file.content) {
@@ -434,19 +473,6 @@ async function pullFromGist() {
     isPulling = false;
   }
   return false;
-}
-
-/* 自动发现用户的 Cyber Workbench Gist */
-async function discoverGist(token) {
-  try {
-    const res = await gistReq('/gists?per_page=100', 'GET', null);
-    if (!res || !Array.isArray(res)) return null;
-    const found = res.find(g => g.description === 'Cyber Workbench Data (auto-synced, private)');
-    return found ? found.id : null;
-  } catch(e) {
-    console.error('discoverGist error', e);
-    return null;
-  }
 }
 
 function setSyncStatus(status) {
